@@ -36,7 +36,7 @@ pip install -r requirements.txt
 
 Start ComfyUI. The nodes are under **BAT/UniVidX**.
 
-First run downloads the Wan2.1-T2V-14B backbone (~57 GB) and the UniVidX checkpoint (~0.8 GB) unless you already have them — it checks `ComfyUI/models/` first and reuses what it finds. Needs a recent ComfyUI (V3 node schema) and `comfyui-frontend-package` **1.45.x or newer**.
+First run downloads the Wan2.1-T2V-14B backbone (~57 GB) and the UniVidX checkpoint (~0.8 GB) unless you already have them — it checks `ComfyUI/models/` and every folder registered in `extra_model_paths.yaml` first, and reuses what it finds. Needs a recent ComfyUI (V3 node schema) and `comfyui-frontend-package` **1.45.x or newer**.
 
 > Clone into `ComfyUI-BAT-UniVidXWrapper` exactly as above — the repo and the pack directory are deliberately named differently.
 
@@ -129,7 +129,7 @@ Everything below is *why*, not *how to use*. Skip it unless something surprised 
 
 ## Where the weights come from
 
-1. **Auto-detect** — scans `ComfyUI/models/{unividx,diffusion_models,checkpoints,unet,wan,Wan2.1}/` for an existing Wan2.1-T2V-14B in the original HuggingFace layout, and reuses it with zero extra disk.
+1. **Auto-detect** — scans `ComfyUI/models/{unividx,diffusion_models,checkpoints,unet,wan,Wan2.1}/` for an existing Wan2.1-T2V-14B in the original HuggingFace layout, and reuses it with zero extra disk. Folders registered for `unividx`, `diffusion_models`, `checkpoints` or `unet` in `extra_model_paths.yaml` (e.g. a studio-wide models share) are scanned the same way, and so are the `univid_*.safetensors` checkpoints.
 2. **Auto-download** — otherwise fetches `Wan-AI/Wan2.1-T2V-14B` into `ComfyUI/models/unividx/`.
 3. Same for the per-variant UniVidX checkpoint.
 
