@@ -325,12 +325,7 @@ class BatUniVidXLoader:
         else:
             wan21_source_arg = wan21_source
 
-        wan21_path = auto_download.ensure_wan21_t2v_14b(
-            folder_paths.models_dir, source=wan21_source_arg,
-        )
-        ckpt_path = auto_download.ensure_unividx_checkpoint(
-            folder_paths.models_dir, variant=variant, source="auto",
-        )
+        wan21_path, ckpt_path = _resolve_weights(wan21_source_arg, variant)
 
         # Stage 3: symlink the resolved paths into the locations
         # upstream's pipeline hardcodes relative to its own root.
@@ -428,6 +423,45 @@ def _list_lora_files() -> list[str]:
     return sorted(names, key=lambda n: (tier(n), n.lower()))
 
 
+def _registered_model_dirs(*keys: str) -> list[str]:
+    """Every folder ComfyUI has registered for these model keys.
+
+    That is the default `models/<key>` plus anything added through
+    extra_model_paths.yaml. Studio installs keep their weights on a shared
+    models folder registered that way, and `folder_paths.models_dir` alone
+    (ComfyUI's own `models/`) never sees it. Unknown keys are skipped.
+    """
+    out: list[str] = []
+    for key in keys:
+        try:
+            out.extend(folder_paths.get_folder_paths(key))
+        except Exception:
+            continue
+    return out
+
+
+def _resolve_weights(wan21_source: str, variant: str) -> tuple[str, str]:
+    """Wan2.1-T2V-14B base dir + UniVidX checkpoint for `variant`.
+
+    Looks in ComfyUI's own models/ AND every folder registered for these
+    keys (extra_model_paths.yaml), so "auto" only downloads when the
+    weights are found nowhere.
+    """
+    wan21_path = auto_download.ensure_wan21_t2v_14b(
+        folder_paths.models_dir, source=wan21_source,
+        extra_paths=_list_known_wan_paths(),
+    )
+    ckpt_name = f"univid_{variant}.safetensors"
+    ckpt_path = auto_download.ensure_unividx_checkpoint(
+        folder_paths.models_dir, variant=variant, source="auto",
+        extra_paths=[
+            os.path.join(d, ckpt_name)
+            for d in _registered_model_dirs("unividx", "checkpoints", "diffusion_models")
+        ],
+    )
+    return wan21_path, ckpt_path
+
+
 _WAN_PATH_CACHE: Optional[list[str]] = None
 
 
@@ -459,9 +493,11 @@ def _scan_known_wan_paths() -> list[str]:
         models_dir = folder_paths.models_dir
     except Exception:
         return []
+    parents = [os.path.join(models_dir, sub)
+               for sub in ("unividx", "diffusion_models", "checkpoints", "unet", "wan", "Wan2.1")]
+    parents += _registered_model_dirs("unividx", "diffusion_models", "checkpoints", "unet")
     candidates = []
-    for sub in ("unividx", "diffusion_models", "checkpoints", "unet", "wan", "Wan2.1"):
-        parent = os.path.join(models_dir, sub)
+    for parent in parents:
         if not os.path.isdir(parent):
             continue
         if auto_download._looks_like_wan_t2v(parent):
